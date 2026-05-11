@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
+  <title>霓虹战机</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/src/style.css" />
+</head>
+<body class="bg-black overflow-hidden select-none">
+  <div id="app" class="relative w-screen h-screen flex items-center justify-center">
+    <canvas id="gameCanvas"></canvas>
+    <!-- UI Overlay -->
+    <div id="ui-overlay" class="absolute inset-0 pointer-events-none flex flex-col items-center justify-center">
+      <!-- Main Menu -->
+      <div id="main-menu" class="pointer-events-auto text-center">
+        <h1 class="text-4xl md:text-6xl font-bold text-neon-blue mb-2" style="text-shadow: 0 0 20px #00d4ff, 0 0 40px #00d4ff, 0 0 80px #00d4ff; font-family: 'Press Start 2P', monospace; font-size: clamp(18px, 4vw, 40px);">
+          NEON SKY FIGHTER
+        </h1>
+        <p class="text-neon-purple text-lg mb-8 animate-pulse" style="text-shadow: 0 0 10px #b84dff;">霓 虹 战 机</p>
+        <div class="flex flex-col gap-4 items-center">
+          <div id="difficulty-select" class="flex gap-3 mb-2">
+            <button class="diff-btn" data-diff="easy" style="color: #4dff88; border-color: #4dff88;">简易</button>
+            <button class="diff-btn active" data-diff="normal" style="color: #00d4ff; border-color: #00d4ff;">正常</button>
+            <button class="diff-btn" data-diff="hard" style="color: #ffaa00; border-color: #ffaa00;">困难</button>
+            <button class="diff-btn" data-diff="hell" style="color: #ff4488; border-color: #ff4488;">地狱</button>
+          </div>
+          <button id="btn-start" class="neon-btn neon-btn-primary">
+            开始游戏
+          </button>
+          <button id="btn-how" class="neon-btn neon-btn-secondary">
+            操作说明
+          </button>
+        </div>
+      </div>
+      <!-- How to Play -->
+      <div id="how-to-play" class="hidden pointer-events-auto text-center max-w-md mx-auto px-4">
+        <h2 class="text-2xl font-bold text-neon-green mb-6" style="text-shadow: 0 0 15px #00ff88;">
+          操作说明
+        </h2>
+        <div class="text-left text-sm space-y-3 text-gray-300 mb-6" style="font-size: 12px;">
+          <p><span class="text-neon-blue">移动：</span>方向键 / WASD / 鼠标</p>
+          <p><span class="text-neon-yellow">射击：</span>自动开火</p>
+          <p><span class="text-neon-pink">暂停：</span>ESC / P</p>
+          <p><span style="color: #ffaa00;">鼠标锁定：</span>G 键切换锁定/解锁鼠标位置</p>
+          <p><span class="text-neon-green">升级：</span>从3个技能中选择1个</p>
+          <p><span class="text-neon-green">强化：</span>每5级选择强化方向（同方向可叠加）</p>
+          <p><span style="color: #00ffcc">进化：</span>Lv15解锁进化路线</p>
+          <p><span style="color: #ff4488">终极：</span>Lv30解锁终极进化</p>
+          <p><span class="text-neon-green">刷新：</span>重新抽取技能（消耗10HP，共3次）</p>
+          <p><span class="text-neon-purple">首领：</span>每90秒出现一次（高防御）</p>
+          <p><span class="text-neon-orange">难度：</span>每15分钟提升5%</p>
+        </div>
+        <button id="btn-back" class="neon-btn neon-btn-secondary">
+          返回
+        </button>
+      </div>
+      <!-- HUD -->
+      <div id="hud" class="hidden absolute top-0 left-0 right-0 p-3 flex justify-between items-start pointer-events-none" style="font-size: 11px;">
+        <div class="flex flex-col gap-1">
+          <button id="btn-stats" class="pointer-events-auto text-gray-400 hover:text-white mb-1" style="font-size: 9px; background: none; border: 1px solid #444; padding: 2px 8px; cursor: pointer;">📊 数据面板</button>
+          <div class="text-neon-yellow">分数：<span id="hud-score">0</span></div>
+          <div class="text-neon-green">等级：<span id="hud-level">1</span></div>
+          <div class="text-neon-blue">经验：<span id="hud-exp">0</span>/<span id="hud-exp-max">100</span></div>
+          <div class="text-gray-500" id="hud-synergies" style="font-size: 8px; max-width: 250px;"></div>
+        </div>
+        <div class="flex flex-col gap-1 items-end">
+          <div class="flex items-center gap-2">
+            <span class="text-neon-pink">生命</span>
+            <div class="w-32 h-3 bg-gray-800 border border-gray-600 rounded overflow-hidden">
+              <div id="hud-hp-bar" class="h-full bg-gradient-to-r from-neon-pink to-red-500 transition-all duration-300" style="width: 100%"></div>
+            </div>
+          </div>
+          <div class="text-gray-400 text-xs" id="hud-skills"></div>
+          <div class="text-gray-500 text-xs" id="hud-pen" style="font-size: 9px;"></div>
+          <div id="hud-lock" style="color: #ffaa00; font-size: 9px;"></div>
+        </div>
+      </div>
+      <!-- Boss HP -->
+      <div id="boss-hud" class="hidden absolute top-12 left-1/2 -translate-x-1/2 pointer-events-none">
+        <div class="text-neon-pink text-xs mb-1 text-center animate-pulse">首领 <span id="boss-defense" class="text-gray-400" style="font-size: 9px;"></span></div>
+        <div class="w-64 h-4 bg-gray-800 border border-neon-pink rounded overflow-hidden">
+          <div id="boss-hp-bar" class="h-full bg-gradient-to-r from-neon-pink to-neon-purple transition-all duration-200" style="width: 100%"></div>
+        </div>
+      </div>
+      <!-- Skill Selection -->
+      <div id="skill-panel" class="hidden pointer-events-auto text-center">
+        <h2 class="text-xl font-bold text-neon-yellow mb-2 animate-pulse" style="text-shadow: 0 0 15px #ffdd00; font-size: 16px;">
+          升级！
+        </h2>
+        <p class="text-gray-400 text-xs mb-4" style="font-size: 10px;">选择一项技能</p>
+        <div id="skill-options" class="flex gap-4 justify-center flex-wrap"></div>
+      </div>
+      <!-- Boss Settlement -->
+      <div id="settle-panel" class="hidden pointer-events-auto text-center">
+        <h2 class="text-2xl font-bold text-neon-green mb-2" style="text-shadow: 0 0 15px #00ff88; font-size: 18px;">
+          首领已击败！
+        </h2>
+        <p class="text-neon-yellow text-sm mb-1" style="font-size: 14px;">
+          当前分数：<span id="settle-score">0</span>
+        </p>
+        <p class="text-gray-400 text-xs mb-6" style="font-size: 10px;">
+          结算还是继续战斗？
+        </p>
+        <div class="flex flex-col gap-3 items-center">
+          <button id="btn-settle" class="neon-btn neon-btn-primary">
+            结算分数
+          </button>
+          <button id="btn-continue" class="neon-btn neon-btn-secondary">
+            继续游戏（难度+5%）
+          </button>
+        </div>
+      </div>
+      <!-- Pause -->
+      <div id="pause-panel" class="hidden pointer-events-auto text-center">
+        <h2 class="text-3xl font-bold text-neon-blue mb-4" style="text-shadow: 0 0 20px #00d4ff;">
+          暂停中
+        </h2>
+        <button id="btn-resume" class="neon-btn neon-btn-primary">
+          继续游戏
+        </button>
+      </div>
+      <!-- Stats Panel -->
+      <div id="stats-panel" class="hidden pointer-events-auto absolute top-12 left-3 right-3 bottom-3 overflow-y-auto" style="background: rgba(0,0,0,0.92); border: 1px solid #333; padding: 12px; font-size: 10px; z-index: 50;">
+        <div class="flex justify-between items-center mb-3">
+          <span style="color: #00d4ff; font-size: 14px; font-weight: bold;">📊 实时数据面板</span>
+          <button id="btn-close-stats" style="color: #888; background: none; border: none; cursor: pointer; font-size: 14px;">✕</button>
+        </div>
+        <div id="stats-content"></div>
+      </div>
+      <!-- Game Over -->
+      <div id="gameover-panel" class="hidden pointer-events-auto text-center">
+        <h2 class="text-3xl font-bold text-neon-pink mb-2" style="text-shadow: 0 0 20px #ff4d94;">
+          游戏结束
+        </h2>
+        <p class="text-neon-yellow text-lg mb-1" style="font-size: 14px;">
+          分数：<span id="final-score">0</span>
+        </p>
+        <p class="text-gray-400 text-sm mb-6" style="font-size: 10px;">
+          最高分：<span id="best-score">0</span>
+        </p>
+        <div class="flex flex-col gap-3 items-center">
+          <button id="btn-restart" class="neon-btn neon-btn-primary">
+            再来一局
+          </button>
+          <button id="btn-menu" class="neon-btn neon-btn-secondary">
+            返回主菜单
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>
